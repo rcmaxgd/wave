@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<title>Wave Game</title>
+<style>
+    body {
+        margin: 0;
+        background: #111;
+        overflow: hidden;
+        font-family: Arial, sans-serif;
+    }
+    canvas {
+        display: block;
+        margin: auto;
+        background: #000;
+    }
+    #ui {
+        position: absolute;
+        top: 10px;
+        right: 20px;
+        color: white;
+        font-size: 18px;
+    }
+</style>
+</head>
+<body>
+
+<div id="ui">
+    Tijd: <span id="time">0.0</span><br>
+    High score: <span id="highscore">0.0</span>
+</div>
+
+<canvas id="game" width="900" height="500"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let holding = false;
+let speed = 6;
+let gravity = 0.35;
+let timeAlive = 0;
+let highScore = localStorage.getItem("highScore") || 0;
+
+document.getElementById("highscore").textContent = highScore;
+
+const player = {
+    x: 150,
+    y: canvas.height / 2,
+    size: 10,
+    vel: 0
+};
+
+let obstacles = [];
+let spawnTimer = 0;
+let gameTime = 0;
+let alive = true;
+
+document.addEventListener("mousedown", () => holding = true);
+document.addEventListener("mouseup", () => holding = false);
+document.addEventListener("touchstart", () => holding = true);
+document.addEventListener("touchend", () => holding = false);
+
+function resetGame() {
+    obstacles = [];
+    player.y = canvas.height / 2;
+    player.vel = 0;
+    gameTime = 0;
+    timeAlive = 0;
+    alive = true;
+}
+
+function spawnObstacle() {
+    const gap = 120;
+    const width = Math.random() * 40 + 30;
+    const height = Math.random() * 120 + 60;
+
+    obstacles.push({
+        x: canvas.width,
+        width,
+        height
+    });
+}
+
+function update() {
+    if (!alive) return;
+
+    gameTime += 1 / 60;
+    timeAlive += 1 / 60;
+
+    if (gameTime > 2) {
+        spawnTimer--;
+        if (spawnTimer <= 0) {
+            spawnObstacle();
+            spawnTimer = Math.random() * 40 + 50;
+        }
+    }
+
+    player.vel += holding ? -gravity : gravity;
+    player.y += player.vel;
+
+    obstacles.forEach(o => o.x -= speed);
+    obstacles = obstacles.filter(o => o.x + o.width > 0);
+
+    // collision
+    for (let o of obstacles) {
+        if (player.x + player.size > o.x && player.x < o.x + o.width) {
+            if (player.y > canvas.height - o.height ||
+                player.y < o.height) {
+                alive = false;
+            }
+        }
+    }
+
+    if (player.y < 0 || player.y > canvas.height) alive = false;
+
+    if (!alive) {
+        if (timeAlive > highScore) {
+            highScore = timeAlive.toFixed(1);
+            localStorage.setItem("highScore", highScore);
+            document.getElementById("highscore").textContent = highScore;
+        }
+        setTimeout(resetGame, 1000);
+    }
+
+    document.getElementById("time").textContent = timeAlive.toFixed(1);
+}
+
+function drawTriangle(x, y, w, h, up=true) {
+    ctx.beginPath();
+    if (up) {
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + w / 2, y - h);
+        ctx.lineTo(x + w, y);
+    } else {
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + w / 2, y + h);
+        ctx.lineTo(x + w, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // player
+    ctx.fillStyle = "#0ff";
+    ctx.beginPath();
+    ctx.moveTo(player.x, player.y);
+    ctx.lineTo(player.x - player.size, player.y + player.size);
+    ctx.lineTo(player.x - player.size, player.y - player.size);
+    ctx.closePath();
+    ctx.fill();
+
+    // obstacles
+    ctx.fillStyle = "#f00";
+    for (let o of obstacles) {
+        drawTriangle(o.x, canvas.height, o.width, o.height, true);
+        drawTriangle(o.x, 0, o.width, o.height, false);
+    }
+}
+
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
