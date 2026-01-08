@@ -39,7 +39,7 @@ const ctx = canvas.getContext("2d");
 
 let holding = false;
 let speed = 6;
-let gravity = 0.35;
+let waveSpeed = 4;
 let timeAlive = 0;
 let highScore = localStorage.getItem("highScore") || 0;
 
@@ -48,8 +48,7 @@ document.getElementById("highscore").textContent = highScore;
 const player = {
     x: 150,
     y: canvas.height / 2,
-    size: 10,
-    vel: 0
+    size: 8
 };
 
 let obstacles = [];
@@ -65,14 +64,12 @@ document.addEventListener("touchend", () => holding = false);
 function resetGame() {
     obstacles = [];
     player.y = canvas.height / 2;
-    player.vel = 0;
     gameTime = 0;
     timeAlive = 0;
     alive = true;
 }
 
 function spawnObstacle() {
-    const gap = 120;
     const width = Math.random() * 40 + 30;
     const height = Math.random() * 120 + 60;
 
@@ -83,11 +80,22 @@ function spawnObstacle() {
     });
 }
 
+function pointInTriangle(px, py, ax, ay, bx, by, cx, cy) {
+    const area = (ax - px) * (by - ay) - (bx - ax) * (ay - py);
+    const area2 = (bx - px) * (cy - by) - (cx - bx) * (by - py);
+    const area3 = (cx - px) * (ay - cy) - (ax - cx) * (cy - py);
+    return (area >= 0 && area2 >= 0 && area3 >= 0) ||
+           (area <= 0 && area2 <= 0 && area3 <= 0);
+}
+
 function update() {
     if (!alive) return;
 
     gameTime += 1 / 60;
     timeAlive += 1 / 60;
+
+    // DIRECTE wave beweging
+    player.y += holding ? -waveSpeed : waveSpeed;
 
     if (gameTime > 2) {
         spawnTimer--;
@@ -97,20 +105,29 @@ function update() {
         }
     }
 
-    player.vel += holding ? -gravity : gravity;
-    player.y += player.vel;
-
     obstacles.forEach(o => o.x -= speed);
     obstacles = obstacles.filter(o => o.x + o.width > 0);
 
-    // collision
+    // collision exact
     for (let o of obstacles) {
-        if (player.x + player.size > o.x && player.x < o.x + o.width) {
-            if (player.y > canvas.height - o.height ||
-                player.y < o.height) {
-                alive = false;
-            }
-        }
+        const px = player.x;
+        const py = player.y;
+
+        // onder piramide
+        if (pointInTriangle(
+            px, py,
+            o.x, canvas.height,
+            o.x + o.width / 2, canvas.height - o.height,
+            o.x + o.width, canvas.height
+        )) alive = false;
+
+        // boven piramide
+        if (pointInTriangle(
+            px, py,
+            o.x, 0,
+            o.x + o.width / 2, o.height,
+            o.x + o.width, 0
+        )) alive = false;
     }
 
     if (player.y < 0 || player.y > canvas.height) alive = false;
@@ -121,7 +138,7 @@ function update() {
             localStorage.setItem("highScore", highScore);
             document.getElementById("highscore").textContent = highScore;
         }
-        setTimeout(resetGame, 1000);
+        setTimeout(resetGame, 800);
     }
 
     document.getElementById("time").textContent = timeAlive.toFixed(1);
@@ -145,16 +162,16 @@ function drawTriangle(x, y, w, h, up=true) {
 function draw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // player
+    // speler
     ctx.fillStyle = "#0ff";
     ctx.beginPath();
-    ctx.moveTo(player.x, player.y);
-    ctx.lineTo(player.x - player.size, player.y + player.size);
+    ctx.moveTo(player.x + player.size, player.y);
     ctx.lineTo(player.x - player.size, player.y - player.size);
+    ctx.lineTo(player.x - player.size, player.y + player.size);
     ctx.closePath();
     ctx.fill();
 
-    // obstacles
+    // obstakels
     ctx.fillStyle = "#f00";
     for (let o of obstacles) {
         drawTriangle(o.x, canvas.height, o.width, o.height, true);
